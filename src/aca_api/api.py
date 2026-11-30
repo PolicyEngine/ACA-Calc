@@ -554,7 +554,7 @@ def run_at_income(data: AtIncomeRequest, year: int, enhanced: bool) -> ScenarioA
         for m, c, b, h in zip(medicaid, chip, barred, basic_health)
     ]
     # Only members no program covers can buy a Marketplace plan; Basic Health
-    # Program enrollees can't (42 U.S.C. 18051(e)).
+    # Program enrollees can't (42 U.S.C. 18051(e)(2)).
     uncovered = [
         name for name, person in zip(situation["people"], coverage)
         if not (person.medicaid or person.chip or person.basic_health_program)

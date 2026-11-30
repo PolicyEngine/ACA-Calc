@@ -51,7 +51,7 @@ const buildShareableUrl = (request, { compare = false, view = "net", income = nu
   if (request.zip_code) params.set("zip", request.zip_code);
   if (compare) params.set("compare", "1");
   if (view !== "net" && VIEWS.includes(view)) params.set("view", view);
-  if (income > 0) params.set("income", String(income));
+  if (income != null && income >= 0) params.set("income", String(income));
 
   const baseUrl = window.location.origin + window.location.pathname;
   return `${baseUrl}#calculator?${params.toString()}`;
@@ -112,7 +112,7 @@ const getLinkFromUrl = () => {
     form: getFormDataFromUrl(),
     compare: params.get("compare") === "1",
     view: VIEWS.includes(view) ? view : "net",
-    income: income > 0 ? income : null,
+    income: income >= 0 ? income : null,
   };
 };
 

@@ -64,7 +64,7 @@ function describeMembers(indices, people) {
 // Medicaid's limit up to 200% FPL. New York's limit was 250% until its section
 // 1332 waiver ended on June 30, 2026; the model's eligibility is annual, so it
 // keeps 250% for all of 2026. People the program covers can't enroll in a
-// Marketplace plan (42 U.S.C. 18051(e)).
+// Marketplace plan (42 U.S.C. 18051(e)(2)).
 const BASIC_HEALTH_PROGRAMS = {
   DC: {
     state: "DC",
@@ -372,12 +372,12 @@ function CalculatorResults({
   // The tab and income a link opened on, or an example household's income,
   // so its cards match the Overview.
   const [activeTab, setActiveTab] = useState(initialTab);
-  const [userIncome, setUserIncome] = useState(initialIncome ? String(initialIncome) : "");
+  const [userIncome, setUserIncome] = useState(initialIncome != null ? String(initialIncome) : "");
 
   // Tell the calculator what's on screen, for the page's link.
   useEffect(() => {
     const income = parseFloat(userIncome);
-    onViewChange?.({ tab: activeTab, income: income > 0 ? income : null });
+    onViewChange?.({ tab: activeTab, income: income >= 0 ? income : null });
   }, [activeTab, userIncome, onViewChange]);
 
   // An answer from before the API took a year is for 2026.

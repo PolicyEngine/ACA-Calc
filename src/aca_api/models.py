@@ -180,7 +180,7 @@ class PersonCoverage(BaseModel):
         description=(
             "Eligible for the state's Basic Health Program (MinnesotaCare, New "
             "York's Essential Plan, OHP Bridge or the Healthy DC Plan), which "
-            "rules out Marketplace enrollment (42 U.S.C. 18051(e))"
+            "rules out Marketplace enrollment (42 U.S.C. 18051(e)(2))"
         ),
     )
 
