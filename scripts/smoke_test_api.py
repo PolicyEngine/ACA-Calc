@@ -136,7 +136,9 @@ def check_result(label, result):
             assert all(math.isfinite(v) and v >= 0 for v in values), (
                 f"{label}: {name} has a negative or non-finite value"
             )
-    assert result["fpl"] > 0 and result["slcsp"] > 0, (result["fpl"], result["slcsp"])
+    for name in ("fpl", "slcsp"):
+        value = result[name]
+        assert math.isfinite(value) and value > 0, f"{label}: {name} is {value}"
     assert max(result["ptc_baseline"]) > 0, f"{label}: baseline PTC is zero at every income"
     assert max(result["ptc_ira"]) > 0, f"{label}: IRA-extension PTC is zero at every income"
     assert max(result["ptc_700fpl"]) > 0, f"{label}: 700% FPL PTC is zero at every income"
