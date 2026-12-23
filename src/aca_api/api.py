@@ -18,14 +18,17 @@ import anthropic
 import numpy as np
 from cachetools import TTLCache
 from fastapi import FastAPI, HTTPException
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from policyengine_us import Simulation
 
 # Thread pool for parallel simulations
 simulation_executor = ThreadPoolExecutor(max_workers=3)
 
 from aca_calc.calculations.household import build_household_situation
+from aca_calc.calculations.number_inputs import NumberInputError, read_number_inputs
 from aca_calc.calculations.reforms import (
     create_enhanced_ptc_reform,
     create_700fpl_reform,
@@ -179,6 +182,17 @@ async def report_commit(request, call_next):
     return response
 
 
+@app.exception_handler(RequestValidationError)
+async def refuse_request(request, error):
+    """FastAPI's own 422, without the inputs when JSON can't hold one of them,
+    such as NaN."""
+    try:
+        return await request_validation_exception_handler(request, error)
+    except ValueError:
+        detail = [{key: e[key] for key in ("type", "loc", "msg")} for e in error.errors()]
+        return JSONResponse(status_code=422, content={"detail": detail})
+
+
 def convert_to_native(obj):
     """Convert numpy types to Python native types for JSON serialization."""
     if isinstance(obj, np.floating):
@@ -242,7 +256,10 @@ def enhanced_system():
 def scenario_simulation(situation: dict, create_reform) -> Simulation:
     """A simulation of the situation under a scenario's reform."""
     if create_reform is create_enhanced_ptc_reform:
-        return Simulation(tax_benefit_system=enhanced_system(), situation=situation)
+        system = enhanced_system()
+        situation = read_number_inputs(situation, system)
+        return Simulation(tax_benefit_system=system, situation=situation)
+    situation = read_number_inputs(situation, Simulation.default_tax_benefit_system_instance)
     return Simulation(situation=situation, reform=create_reform())
 
 
@@ -299,6 +316,7 @@ def household_situation(data: CalculateRequest) -> dict:
 def run_baseline(data: CalculateRequest, situation: dict) -> dict:
     """Current law for the coverage year across the income axis."""
     year = data.year
+    situation = read_number_inputs(situation, Simulation.default_tax_benefit_system_instance)
     sim = Simulation(situation=situation)
     fpl = sim.calculate("tax_unit_fpg", period=year - 1)
     slcsp = sim.calculate("slcsp", map_to="household", period=year)
@@ -327,7 +345,10 @@ def run_prior_year(data: CalculateRequest) -> dict:
     if not data.show_prior_year:
         return {}
     prior = data.model_copy(update={"year": data.year - 1})
-    sim = Simulation(situation=household_situation(prior))
+    situation = read_number_inputs(
+        household_situation(prior), Simulation.default_tax_benefit_system_instance
+    )
+    sim = Simulation(situation=situation)
     fpl = sim.calculate("tax_unit_fpg", period=prior.year - 1)
     credit = sim.calculate("aca_ptc", period=prior.year)
     return {
@@ -422,13 +443,20 @@ async def calculate_ptc_stream(data: CalculateRequest):
             yield f"data: {json.dumps({'step': 'complete', 'result': result})}\n\n"
         return StreamingResponse(cached_response(), media_type="text/event-stream")
 
+    # Before the stream starts, so a refused household gets a 400.
+    try:
+        situation = read_number_inputs(
+            household_situation(data), Simulation.default_tax_benefit_system_instance
+        )
+    except NumberInputError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
     async def generate():
         try:
             # Step 1: Build household situation
             yield f"data: {json.dumps({'step': 'setup', 'progress': 10, 'message': 'Setting up household...'})}\n\n"
             await asyncio.sleep(0)  # Allow event to be sent
 
-            situation = household_situation(data)
             loop = asyncio.get_event_loop()
             prior_year = loop.run_in_executor(simulation_executor, run_prior_year, data)
 
@@ -518,6 +546,7 @@ def premium_without_credit(situation: dict, year: int, system, members: list[str
     )[: int(p.max_child_count)]
     for name in adults + children:
         situation["people"][name]["pays_aca_premium"] = {year: True}
+    situation = read_number_inputs(situation, system)
     sim = Simulation(tax_benefit_system=system, situation=situation)
     return float(sim.calculate("slcsp", map_to="household", period=year)[0])
 
@@ -527,8 +556,11 @@ def run_at_income(data: AtIncomeRequest, year: int, enhanced: bool) -> ScenarioA
     1834. The household has one tax unit, so each tax unit value is its own."""
     situation = situation_at_income(data, year)
     if enhanced:
-        sim = Simulation(tax_benefit_system=enhanced_system(), situation=situation)
+        system = enhanced_system()
+        situation = read_number_inputs(situation, system)
+        sim = Simulation(tax_benefit_system=system, situation=situation)
     else:
+        situation = read_number_inputs(situation, Simulation.default_tax_benefit_system_instance)
         sim = Simulation(situation=situation)
     # The credit's income with the earnings exactly as asked: the model's
     # float32 income drops cents at high incomes. The rest of it (Alaska's

@@ -18,6 +18,7 @@ import numpy as np
 from policyengine_us import Simulation
 
 from aca_calc.calculations.household import build_household_situation
+from aca_calc.calculations.number_inputs import read_number_inputs
 from aca_calc.calculations.reforms import create_enhanced_ptc_reform
 
 OUTPUT = Path(__file__).parent / "src" / "data" / "contribution_schedules.json"
@@ -28,7 +29,9 @@ FPL_PERCENTS = np.arange(0, 801)
 def schedule(year, reform=None):
     """Applicable percentage (percent of income) at each FPL percent, None where
     the credit isn't available."""
+    system = Simulation.default_tax_benefit_system_instance
     situation = build_household_situation(40, None, [], "TX", county="Travis County", year=year)
+    situation = read_number_inputs(situation, system)
     fpg = float(Simulation(situation=situation).calculate("tax_unit_fpg", year - 1)[0])
     # A tenth of a percent above each step, so the truncated FPL fraction lands on it.
     situation["axes"] = [[{
@@ -38,7 +41,7 @@ def schedule(year, reform=None):
         "max": (FPL_PERCENTS[-1] / 100 + 0.001) * fpg,
         "period": year,
     }]]
-    sim = Simulation(situation=situation, reform=reform)
+    sim = Simulation(situation=read_number_inputs(situation, system), reform=reform)
     rate = sim.calculate("aca_required_contribution_percentage", year)
     eligible = sim.calculate("is_aca_ptc_eligible", year)
     fraction = sim.calculate("aca_magi_fraction", year)

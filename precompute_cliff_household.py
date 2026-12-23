@@ -26,6 +26,7 @@ import numpy as np
 from policyengine_us import Simulation
 
 from aca_calc.calculations.household import build_household_situation
+from aca_calc.calculations.number_inputs import read_number_inputs
 from aca_calc.calculations.reforms import create_enhanced_ptc_reform
 
 OUTPUT = Path(__file__).parent / "src" / "data" / "households" / "cliff_demo.json"
@@ -38,6 +39,7 @@ PRIOR_YEAR = 2026
 def sweep(year, reform=None):
     """The household across the income axis for coverage year `year`."""
     situation = build_household_situation(**HOUSEHOLD, year=year, with_axes=True)
+    situation = read_number_inputs(situation, Simulation.default_tax_benefit_system_instance)
     sim = Simulation(situation=situation, reform=reform)
     fpl = sim.calculate("tax_unit_fpg", period=year - 1)
     result = {
