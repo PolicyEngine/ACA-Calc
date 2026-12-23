@@ -1,6 +1,6 @@
 """Pydantic models for ACA Calculator API."""
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 # Coverage years the calculator models. Requests without a year get 2026, so
 # a page that predates the year setting keeps its answers.
@@ -154,6 +154,8 @@ class AtIncomeRequest(CalculateRequest):
     tab calculates each scenario at the earnings entered, instead of reading
     between the income axis's $1,000 steps."""
 
+    model_config = ConfigDict(allow_inf_nan=False)
+
     income: float = Field(
         ge=0, le=1_000_000, description="Annual earnings, up to $1,000,000"
     )
@@ -244,6 +246,8 @@ class ScrollySection(BaseModel):
 
 class ExplainRequest(BaseModel):
     """Request model for AI explanation generation."""
+
+    model_config = ConfigDict(allow_inf_nan=False)
 
     # Household info
     age_head: int = Field(description="Age of head of household")

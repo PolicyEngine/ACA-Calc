@@ -16,6 +16,7 @@ from pathlib import Path
 from policyengine_us import Simulation
 
 from aca_calc.calculations.household import build_household_situation
+from aca_calc.calculations.number_inputs import read_number_inputs
 from aca_calc.calculations.reforms import create_enhanced_ptc_reform
 from example_households import EXAMPLES, PRIOR_YEAR, YEAR
 
@@ -27,6 +28,7 @@ def scenario(example, year, reform=None):
     with all its income as the head's earnings."""
     situation = build_household_situation(**example["household"], year=year)
     situation["people"]["you"]["employment_income"] = {year: example["income"]}
+    situation = read_number_inputs(situation, Simulation.default_tax_benefit_system_instance)
     sim = Simulation(situation=situation, reform=reform)
     slcsp = float(sim.calculate("slcsp", year)[0])
     ptc = float(sim.calculate("aca_ptc", year)[0])
