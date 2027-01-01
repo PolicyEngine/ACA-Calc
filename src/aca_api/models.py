@@ -173,6 +173,14 @@ class PersonCoverage(BaseModel):
     """What covers one member in a scenario."""
 
     medicaid: bool = Field(description="Eligible for Medicaid")
+    medicaid_household_income: float | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+        description="Prior-year income of this member's Medicaid household",
+    )
+    medicaid_fpl: float | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+        description="Prior-year poverty guideline for this member's Medicaid household",
+    )
     chip: bool = Field(description="Eligible for CHIP")
     medicaid_work_requirement: bool = Field(
         description="Would be eligible for Medicaid but for its work requirement"

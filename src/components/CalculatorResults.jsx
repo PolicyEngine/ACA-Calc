@@ -171,22 +171,21 @@ const fplText = (scenario) => fplPercentText(scenario.magi, scenario.fpl);
 // its 2026 card applies 250% to the whole year. The fall reached members on the
 // program in 2026 whose 2026 incomes exceeded 200% of the 2026 guideline. The
 // model tests 2027 against the higher 2027 guideline, so it leaves some of them
-// uncovered in 2027 and keeps others on the program. The note names both: the
-// members no program covers in 2027, and every 2026 program member when the
-// credit's 2026 income (prior_year.magi) exceeds 200% of the 2026 guideline,
-// which the 2027 credit uses (current.fpl). The program covers incomes at or
-// below its limit, and it compares Medicaid income with the Medicaid
-// household's guideline. The credit's income and tax family can differ from
-// those, so this test and the program's can disagree, and not only near the
-// limit.
+// uncovered in 2027 and keeps others on the program. Name anyone left uncovered
+// and anyone above the July limit for their own Medicaid household. Income at
+// the limit qualifies. Older answers lack those Medicaid figures, so fall back
+// to the credit's 2026 income and the 2026 guideline used by the 2027 credit.
 export function NewYorkMidYearNote({ answer, state, year }) {
   const { people, current, prior_year: priorYear } = answer;
   if (state !== "NY" || year - 1 !== 2026 || !priorYear) return null;
-  const aboveJulyLimit = priorYear.magi > 2 * current.fpl;
+  const aboveJulyLimit = (member) =>
+    member.medicaid_household_income != null && member.medicaid_fpl != null
+      ? member.medicaid_household_income > 2 * member.medicaid_fpl
+      : priorYear.magi > 2 * current.fpl;
   const members = indicesWhere(
     priorYear.coverage,
     (member, i) =>
-      member.basic_health_program && (!isCovered(current.coverage[i]) || aboveJulyLimit)
+      member.basic_health_program && (!isCovered(current.coverage[i]) || aboveJulyLimit(member))
   );
   if (members.length === 0) return null;
   return (

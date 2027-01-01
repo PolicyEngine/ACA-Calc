@@ -229,3 +229,24 @@ def test_the_cache_key_names_the_income(monkeypatch):
     key = lambda income: api.get_cache_key(AtIncomeRequest(**TEXAS, income=income))
     assert key(40_000) != key(41_000)
     assert key(40_000) != api.get_cache_key(CalculateRequest(**TEXAS))
+
+
+def test_prior_year_medicaid_values_for_older_dependent(client):
+    household = {**NEW_YORK, "age_head": 18, "dependent_ages": [25]}
+    answer = at_income(client, household, 43_400)
+    prior = answer["prior_year"]
+    assert prior["magi"] == 0.0000
+    assert prior["coverage"][1]["basic_health_program"]
+    assert answer["current"]["coverage"][1]["basic_health_program"]
+    for member in prior["coverage"]:
+        assert member["medicaid_household_income"] == 43_400.0000
+        # 2026 guideline for two: $15,960 + $5,680.
+        assert member["medicaid_fpl"] == 21_640.0000
+
+
+@pytest.mark.parametrize("income", [31_920, 32_400])
+def test_prior_year_medicaid_values_for_single_adult(client, income):
+    prior = at_income(client, NEW_YORK, income)["prior_year"]
+    member = prior["coverage"][0]
+    assert member["medicaid_household_income"] == prior["magi"] == income
+    assert member["medicaid_fpl"] == 15_960.0000
