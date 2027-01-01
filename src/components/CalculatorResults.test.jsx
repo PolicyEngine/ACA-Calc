@@ -171,3 +171,46 @@ describe("NewYorkMidYearNote", () => {
     expect(note(newYorker(36_000, { onPlanIn2027: false }), "MN")).toBe("");
   });
 });
+
+describe("Medicaid income in the New York note", () => {
+  const plan = (income, guideline) =>
+    covers({ basic_health_program: true, medicaid_household_income: income, medicaid_fpl: guideline });
+
+  test("names the older dependent even when the credit counts no earnings", () => {
+    const child = covers({ chip: true });
+    const answer = {
+      year: 2027,
+      people: household(18, null, [25]),
+      current: scenario(2027, { magi: 0, fpl: 21_640, coverage: [child, covers({ basic_health_program: true })] }),
+      prior_year: scenario(2026, { magi: 0, fpl: 21_150, coverage: [child, plan(43_400, 21_640)] }),
+    };
+    expect(note(answer, "NY")).toContain("for the rest of 2026 your dependent would no longer qualify");
+  });
+
+  test("keeps the note when incomes agree and falls back for old answers", () => {
+    const answer = {
+      year: 2027,
+      people: household(40),
+      current: scenario(2027, { fpl: 15_960, coverage: [covers({ basic_health_program: true })] }),
+      prior_year: scenario(2026, { magi: 32_400, coverage: [plan(32_400, 15_960)] }),
+    };
+    const message = note(answer, "NY");
+    expect(message).toContain("you would no longer qualify");
+    expect(note(answer, "MN")).toBe("");
+    answer.prior_year.coverage = [covers({ basic_health_program: true })];
+    expect(note(answer, "NY")).toBe(message);
+  });
+
+  test("keeps a member at exactly 200% and names only the member above it", () => {
+    const answer = {
+      year: 2027,
+      people: household(40, 39),
+      current: scenario(2027, { fpl: 21_640, coverage: [covers({ medicaid: true }), covers({ medicaid: true })] }),
+      prior_year: scenario(2026, {
+        magi: 43_400,
+        coverage: [plan(32_400, 15_960), plan(43_280, 21_640)],
+      }),
+    };
+    expect(note(answer, "NY")).toContain("for the rest of 2026 you would no longer qualify");
+  });
+});

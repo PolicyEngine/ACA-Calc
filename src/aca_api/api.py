@@ -23,6 +23,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from policyengine_us import Simulation
+from policyengine_us.variables.gov.hhs.tax_unit_fpg import fpg
 
 # Thread pool for parallel simulations
 simulation_executor = ThreadPoolExecutor(max_workers=3)
@@ -44,7 +45,8 @@ MODEL_VERSION = version("policyengine-us")
 # the same request and model version, so the caches drop the old ones.
 # 2: the credit at exactly 400% FPL, and the credit's income on the axis.
 # 3: Basic Health Program coverage, and the credit's income to the cent.
-ANSWER_VERSION = 3
+# 4: each prior-year member's Medicaid household income and guideline.
+ANSWER_VERSION = 4
 
 # Each scenario: the request flag that turns it on, the response field for its
 # credits, and the reform that models it.
@@ -585,6 +587,23 @@ def run_at_income(data: AtIncomeRequest, year: int, enhanced: bool) -> ScenarioA
         )
         for m, c, b, h in zip(medicaid, chip, barred, basic_health)
     ]
+    if year == data.year - 1:
+        # Use the same inputs and guideline helper as medicaid_income_level,
+        # including when income is zero and the ratio can't recover the guideline.
+        sizes = sim.calculate("medicaid_household_size", period=year)
+        # A household with no members has no poverty guideline.
+        if np.any(sizes > 0):
+            incomes = sim.calculate("medicaid_household_income", period=year)
+            guidelines = fpg(
+                sizes,
+                sim.calculate("state_group_str", period=year, map_to="person"),
+                year,
+                sim.tax_benefit_system.parameters,
+            )
+            for i, member in enumerate(coverage):
+                if sizes[i] > 0:
+                    member.medicaid_household_income = float(incomes[i])
+                    member.medicaid_fpl = float(guidelines[i])
     # Only members no program covers can buy a Marketplace plan; Basic Health
     # Program enrollees can't (42 U.S.C. 18051(e)(2)).
     uncovered = [
